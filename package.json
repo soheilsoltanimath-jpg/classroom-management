@@ -1,0 +1,17 @@
+{
+  "name": "classroom-manager-fa",
+  "version": "1.0.0",
+  "private": true,
+  "description": "سامانه مدیریت کلاس، تکلیف و آزمون آنلاین",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "better-sqlite3": "^11.5.0",
+    "express": "^4.21.2",
+    "express-session": "^1.18.1",
+    "multer": "^1.4.5-lts.1"
+  }
+}
