@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>سامانه مدیریت کلاس</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f9;color:#1f2937;font-family:Tahoma,Arial,sans-serif}
+header{background:#173b67;color:white;padding:18px 5%;display:flex;justify-content:space-between;align-items:center}
+main{max-width:1100px;margin:25px auto;padding:0 16px}.panel,.card{background:white;border-radius:14px;padding:20px;margin:14px 0;box-shadow:0 3px 14px #172b4d12}
+h1{font-size:20px;margin:0}h2{font-size:18px;margin-top:0}.muted{color:#64748b;font-size:13px}
+input,textarea,select,button{font:inherit;padding:11px;border:1px solid #cbd5e1;border-radius:8px;width:100%;margin:5px 0}
+button{background:#1763a6;color:white;border:0;cursor:pointer}button.secondary{background:#e8eef5;color:#173b67}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}.hidden{display:none!important}
+.item{border:1px solid #e2e8f0;border-radius:10px;padding:12px;margin:8px 0}.row{display:flex;gap:8px;align-items:center}.row button{width:auto}
+small{color:#64748b}label{display:block;font-size:13px;margin-top:8px}.danger{color:#b91c1c}
+</style></head><body>
+<header><h1>سامانه مدیریت کلاس و آزمون</h1><div id="who"></div></header>
+<main>
+<section id="login" class="panel" style="max-width:430px;margin:50px auto">
+<h2>ورود به سامانه</h2><p class="muted">با کد ملی و رمز عبور وارد شوید.</p>
+<label>کد ملی / نام کاربری</label><input id="nid" autocomplete="username" placeholder="کد ملی">
+<label>رمز عبور</label><input id="pw" type="password" autocomplete="current-password" placeholder="رمز عبور">
+<button onclick="login()">ورود</button><p id="loginmsg" class="danger"></p>
+</section>
+<section id="app" class="hidden">
+<div class="row"><button class="secondary" onclick="loadAll()">بروزرسانی</button><button class="secondary" onclick="logout()">خروج</button></div>
+<div id="teacher" class="hidden">
+<div class="grid">
+<div class="panel"><h2>افزودن دانش‌آموز</h2><input id="sname" placeholder="نام و نام خانوادگی"><input id="snid" placeholder="کد ملی ۱۰ رقمی"><input id="spass" placeholder="رمز اولیه (حداقل ۸ نویسه)"><input id="sgrade" placeholder="پایه؛ مثلاً هفتم"><input id="sclass" placeholder="نام کلاس"><button onclick="addStudent()">ثبت دانش‌آموز</button></div>
+<div class="panel"><h2>تعریف تکلیف</h2><input id="atitle" placeholder="عنوان تکلیف"><textarea id="adesc" placeholder="توضیحات تکلیف"></textarea><label>مهلت تحویل</label><input id="adue" type="date"><button onclick="addAssignment()">انتشار تکلیف</button></div>
+<div class="panel"><h2>ساخت آزمون تستی</h2><input id="qtitle" placeholder="عنوان آزمون"><input id="qgrade" placeholder="پایه / کلاس"><input id="qduration" type="number" value="20" placeholder="مدت آزمون (دقیقه)"><textarea id="qtext" placeholder="هر سؤال را در یک خط بنویسید؛ برای هر سؤال چهار گزینه با | جدا کنید و پاسخ درست را با شماره ۱ تا ۴ در انتهای خط بنویسید.&#10;مثال: پایتخت ایران؟|تهران|شیراز|تبریز|رشت|1"></textarea><button onclick="createQuiz()">ساخت و انتشار آزمون</button></div>
+</div>
+<div class="panel"><h2>دانش‌آموزان</h2><div id="students"></div><a href="/api/export/students.csv">دریافت فهرست دانش‌آموزان (CSV)</a></div>
+<div class="panel"><h2>تکالیف و وضعیت تحویل</h2><div id="assignments"></div></div>
+<div class="panel"><h2>تکالیف تحویل‌شده و تصحیح</h2><div id="submissions"></div></div>
+<div class="panel"><h2>آزمون‌ها و نتایج</h2><div id="quizzes"></div><div id="results"></div></div>
+</div>
+<div id="student" class="hidden">
+<div class="panel"><h2>تکالیف من</h2><div id="myassignments"></div></div>
+<div class="panel"><h2>آزمون‌های من</h2><div id="myquizzes"></div></div>
+<div class="panel"><h2>ارسالی‌های من</h2><div id="mysubmissions"></div></div>
+</div>
+</section></main>
+<script>
+const $=id=>document.getElementById(id);
+async function api(url,opts={}){const r=await fetch('/api'+url,{...opts,headers:{...(opts.body instanceof FormData?{}:{'Content-Type':'application/json'}),...(opts.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||'خطا');return d}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function login(){try{const d=await api('/login',{method:'POST',body:JSON.stringify({national_id:$('nid').value,password:$('pw').value})});show(d.user)}catch(e){$('loginmsg').textContent=e.message}}
+function show(u){$('login').classList.add('hidden');$('app').classList.remove('hidden');$('who').textContent=u.name+' — '+(u.role==='teacher'?'دبیر':'دانش‌آموز');$('teacher').classList.toggle('hidden',u.role!=='teacher');$('student').classList.toggle('hidden',u.role!=='student');loadAll()}
+async function logout(){await api('/logout',{method:'POST'});location.reload()}
+async function loadAll(){const me=await api('/me');if(!me.user)return; if(me.user.role==='teacher'){await loadTeacher()}else{await loadStudent()}}
+async function loadTeacher(){
+ const [ss,aa,sub,qq,rr]=await Promise.all([api('/students'),api('/assignments'),api('/submissions'),api('/quizzes'),api('/quiz-results')]);
+ $('students').innerHTML=ss.map(s=>`<div class="item">${esc(s.name)} — ${esc(s.national_id)} | پایه ${esc(s.grade)} | کلاس ${esc(s.class_name)}</div>`).join('')||'هنوز دانش‌آموزی ثبت نشده است.';
+ $('assignments').innerHTML=aa.map(a=>`<div class="item"><b>${esc(a.title)}</b><p>${esc(a.description)}</p><small>مهلت: ${esc(a.due_date||'تعیین نشده')} | تعداد تحویل: ${a.submitted_count}</small></div>`).join('')||'تکلیفی ثبت نشده است.';
+ $('submissions').innerHTML=sub.map(s=>`<div class="item"><b>${esc(s.assignment_title)}</b> — ${esc(s.student_name)} (${esc(s.national_id)})<p><a target="_blank" href="/uploads/${encodeURIComponent(s.filename)}">مشاهده فایل ارسالی</a></p><input id="g${s.id}" type="number" min="0" max="20" placeholder="نمره از ۲۰" value="${s.grade??''}"><input id="f${s.id}" placeholder="بازخورد" value="${esc(s.feedback)}"><button onclick="grade(${s.id})">ثبت نمره و بازخورد</button></div>`).join('')||'هنوز تکلیفی تحویل داده نشده است.';
+ $('quizzes').innerHTML=qq.map(q=>`<div class="item">${esc(q.title)} — پایه ${esc(q.grade)} — ${q.duration_minutes} دقیقه</div>`).join('')||'آزمونی ثبت نشده است.';
+ $('results').innerHTML='<h3>نتایج آزمون</h3>'+rr.map(r=>`<div class="item">${esc(r.quiz_title)} — ${esc(r.student_name)}: <b>${r.score} از ۲۰</b></div>`).join('');
+}
+async function addStudent(){try{await api('/students',{method:'POST',body:JSON.stringify({name:$('sname').value,national_id:$('snid').value,password:$('spass').value,grade:$('sgrade').value,class_name:$('sclass').value})});alert('دانش‌آموز ثبت شد');loadTeacher()}catch(e){alert(e.message)}}
+async function addAssignment(){try{await api('/assignments',{method:'POST',body:JSON.stringify({title:$('atitle').value,description:$('adesc').value,due_date:$('adue').value})});alert('تکلیف منتشر شد');loadTeacher()}catch(e){alert(e.message)}}
+async function grade(id){try{await api('/submissions/'+id+'/grade',{method:'POST',body:JSON.stringify({grade:$('g'+id).value,feedback:$('f'+id).value})});alert('ثبت شد')}catch(e){alert(e.message)}}
+async function createQuiz(){try{const lines=$('qtext').value.split('\n').filter(Boolean);const questions=lines.map(line=>{const p=line.split('|');return {text:p[0],options:p.slice(1,5),answer:Number(p[5])-1}});await api('/quizzes',{method:'POST',body:JSON.stringify({title:$('qtitle').value,grade:$('qgrade').value,duration_minutes:Number($('qduration').value),questions})});alert('آزمون منتشر شد');loadTeacher()}catch(e){alert(e.message)}}
+async function loadStudent(){
+ const [aa,ss,qq,ms]=await Promise.all([api('/assignments'),api('/my-submissions'),api('/quizzes'),api('/my-submissions')]);
+ $('myassignments').innerHTML=aa.map(a=>`<div class="item"><b>${esc(a.title)}</b><p>${esc(a.description)}</p><small>مهلت: ${esc(a.due_date||'تعیین نشده')}</small><form onsubmit="submitFile(event,${a.id})"><input type="file" name="file" accept="image/*,.pdf,.doc,.docx" required><button>ارسال تکلیف</button></form></div>`).join('')||'فعلاً تکلیفی وجود ندارد.';
+ $('mysubmissions').innerHTML=ms.map(s=>`<div class="item">${esc(s.assignment_title)} — ${s.grade==null?'در انتظار تصحیح':'نمره: '+s.grade+' از ۲۰'}<p>${esc(s.feedback)}</p></div>`).join('')||'هنوز فایلی ارسال نکرده‌اید.';
+ $('myquizzes').innerHTML=qq.map(q=>`<div class="item"><b>${esc(q.title)}</b> — ${esc(q.grade)}<button onclick="takeQuiz(${q.id})">شرکت در آزمون</button></div>`).join('')||'آزمونی در دسترس نیست.';
+}
+async function submitFile(e,id){e.preventDefault();try{const fd=new FormData(e.target);await api('/assignments/'+id+'/submit',{method:'POST',body:fd});alert('تکلیف ارسال شد');loadStudent()}catch(err){alert(err.message)}}
+async function takeQuiz(id){try{const q=await api('/quizzes/'+id);let answers=[];for(let i=0;i<q.questions.length;i++){const item=q.questions[i];const raw=prompt((i+1)+') '+item.text+'\n'+item.options.map((o,j)=>(j+1)+') '+o).join('\n')+'\nشماره گزینه را وارد کنید:');if(raw===null)return;answers.push(Number(raw)-1)}const r=await api('/quizzes/'+id+'/submit',{method:'POST',body:JSON.stringify({answers})});alert('آزمون ثبت شد. نمره: '+r.score+' از ۲۰');loadStudent()}catch(e){alert(e.message)}}
+(async()=>{try{const d=await api('/me');if(d.user)show(d.user)}catch(e){}})();
+</script></body></html>
